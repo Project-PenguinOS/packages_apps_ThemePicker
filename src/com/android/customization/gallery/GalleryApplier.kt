@@ -17,6 +17,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
+import com.android.wallpaper.module.InjectorProvider
 import kotlin.math.max
 import kotlin.math.min
 
@@ -101,6 +102,10 @@ object GalleryApplier {
             return
         }
         applyDepth(context, !wallpaper.kind.live && wallpaper.depth, extract = wallpaper.effect == 0)
+        // The picker caches the current wallpapers and only drops them when it sets one itself, so
+        // its preview would show, and then set, the wallpapers from before this change.
+        InjectorProvider.getInjector().getCurrentWallpaperInfoFactory(context)
+            .clearCurrentWallpaperInfos()
         store.setCurrent(lockScreen.id)
         store.lockWallpaperId = lockWallpaperId(context)
         store.pruneImportedPhotos()
