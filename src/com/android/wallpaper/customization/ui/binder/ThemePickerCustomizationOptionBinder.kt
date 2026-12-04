@@ -39,6 +39,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.android.customization.model.color.ColorOptionImpl
 import com.android.customization.gallery.ui.LockScreenGalleryActivity
+import com.android.customization.gallery.ui.PairWallpaperActivity
 import com.android.customization.picker.clock.ui.binder.ClockFloatingSheetBinder
 import com.android.customization.picker.clock.ui.view.ClockConstraintLayoutHostView
 import com.android.customization.picker.clock.ui.view.ClockConstraintLayoutHostView.Companion.addClockViews
@@ -215,6 +216,25 @@ constructor(private val defaultCustomizationOptionsBinder: DefaultCustomizationO
                 .second
         optionLockScreenNotificationsSettings.setOnClickListener {
             navigateToLockScreenNotificationsSettingsActivity.invoke()
+        }
+
+        // Straight to the photo picker for that screen of the current pair.
+        (lockScreenCustomizationOptionEntries + homeScreenCustomizationOptionEntries).forEach {
+            (option, entry) ->
+            val home =
+                when (option) {
+                    ThemePickerLockCustomizationOption.PAIR_HOME_WALLPAPER,
+                    ThemePickerHomeCustomizationOption.PAIR_HOME_WALLPAPER -> true
+                    ThemePickerLockCustomizationOption.PAIR_LOCK_WALLPAPER,
+                    ThemePickerHomeCustomizationOption.PAIR_LOCK_WALLPAPER -> false
+                    else -> return@forEach
+                }
+            entry.setOnClickListener {
+                it.context.startActivity(
+                    Intent(it.context, PairWallpaperActivity::class.java)
+                        .putExtra(PairWallpaperActivity.EXTRA_HOME, home)
+                )
+            }
         }
 
         val optionMoreLockScreenSettings: View =

@@ -61,6 +61,21 @@ constructor(
     // Instantiate DarkModeLifecycleUtil for it to observe lifecycle and update DarkModeRepository
     @Inject lateinit var darkModeLifecycleUtil: DarkModeLifecycleUtil
 
+    private fun pairWallpaperRow(
+        layoutInflater: LayoutInflater,
+        optionContainer: LinearLayout,
+        home: Boolean,
+    ): View =
+        layoutInflater
+            .inflate(R.layout.customization_option_entry_pair_wallpaper, optionContainer, false)
+            .also {
+                it.requireViewById<android.widget.TextView>(R.id.option_entry_title)
+                    .setText(
+                        if (home) R.string.pair_home_wallpaper_title
+                        else R.string.pair_lock_wallpaper_title
+                    )
+            }
+
     override fun getOptionEntries(
         customizationOptionsData: CustomizationOptionsData,
         screen: Screen,
@@ -87,6 +102,14 @@ constructor(
             LOCK_SCREEN ->
                 buildList {
                     addAll(defaultOptionEntries)
+                    add(
+                        ThemePickerCustomizationOptionUtil.ThemePickerLockCustomizationOption.PAIR_LOCK_WALLPAPER to
+                            pairWallpaperRow(layoutInflater, optionContainer, home = false)
+                    )
+                    add(
+                        ThemePickerCustomizationOptionUtil.ThemePickerLockCustomizationOption.PAIR_HOME_WALLPAPER to
+                            pairWallpaperRow(layoutInflater, optionContainer, home = true)
+                    )
                     if (BaseFlags.get(context).isPackThemeEnabled() && showPackEntry) {
                         add(
                             PACK_THEME to
@@ -135,6 +158,14 @@ constructor(
             HOME_SCREEN ->
                 buildList {
                     addAll(defaultOptionEntries)
+                    add(
+                        ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.PAIR_LOCK_WALLPAPER to
+                            pairWallpaperRow(layoutInflater, optionContainer, home = false)
+                    )
+                    add(
+                        ThemePickerCustomizationOptionUtil.ThemePickerHomeCustomizationOption.PAIR_HOME_WALLPAPER to
+                            pairWallpaperRow(layoutInflater, optionContainer, home = true)
+                    )
                     if (BaseFlags.get(context).shouldShowDesktopUi(optionContainer.context)) {
                         add(
                             SCREEN_SAVER to

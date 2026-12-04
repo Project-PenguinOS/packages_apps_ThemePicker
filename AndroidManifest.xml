@@ -120,6 +120,11 @@
         </activity-alias>
 
         <activity
+            android:name="com.android.customization.gallery.ui.PairWallpaperActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <activity
             android:name="com.android.customization.gallery.ui.LockScreenGalleryActivity"
             android:label="@string/gallery_title"
             android:theme="@style/LockScreenGalleryTheme"

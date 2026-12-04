@@ -97,4 +97,8 @@
     <string name="gallery_effect_halftone_reverse">Halftone reverse</string>
     <string name="gallery_live_wallpaper">Lock screen gallery</string>
     <string name="gallery_live_wallpaper_description">Live wallpapers from the lock screen gallery</string>
+    <!-- Wallpaper and style: set one screen of the current lock screen pair from a photo -->
+    <string name="pair_lock_wallpaper_title">Lock screen wallpaper</string>
+    <string name="pair_home_wallpaper_title">Home screen wallpaper</string>
+    <string name="pair_wallpaper_description">Choose a photo for the current pair</string>
 </resources>

@@ -32,6 +32,9 @@ constructor(private val defaultCustomizationOptionUtil: DefaultCustomizationOpti
     CustomizationOptionUtil {
 
     enum class ThemePickerLockCustomizationOption : CustomizationOption {
+        /** The two screens of the current lock screen pair, each set from a photo. */
+        PAIR_LOCK_WALLPAPER,
+        PAIR_HOME_WALLPAPER,
         CLOCK,
         SHORTCUTS,
         LOCK_SCREEN_NOTIFICATIONS,
@@ -39,6 +42,8 @@ constructor(private val defaultCustomizationOptionUtil: DefaultCustomizationOpti
     }
 
     enum class ThemePickerHomeCustomizationOption : CustomizationOption {
+        PAIR_LOCK_WALLPAPER,
+        PAIR_HOME_WALLPAPER,
         SCREEN_SAVER,
         PACK_THEME,
         COLORS,
