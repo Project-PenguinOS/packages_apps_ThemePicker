@@ -86,19 +86,21 @@ class PairWallpaperActivity : ComponentActivity() {
                             home = HomeStyle.PHOTO,
                             homePhoto = path,
                         )
+                    // The effect stays on the new photo; it still runs into the home screen.
+                    current.wallpaper.effect != 0 ->
+                        current.copy(wallpaper = photo.copy(effect = current.wallpaper.effect))
                     else -> {
                         val old = current.wallpaper
                         // A home screen that was the same photo keeps that photo.
                         val keepsPhoto =
-                            current.home == HomeStyle.PAIR && old.effect == 0 &&
-                                old.kind == Kind.PHOTO && old.photos.size == 1
+                            current.home == HomeStyle.PAIR && old.kind == Kind.PHOTO &&
+                                old.photos.size == 1
                         current.copy(
                             wallpaper = photo,
                             home =
                                 when {
                                     keepsPhoto -> HomeStyle.PHOTO
-                                    current.home == HomeStyle.PAIR || old.effect != 0 ->
-                                        HomeStyle.KEEP
+                                    current.home == HomeStyle.PAIR -> HomeStyle.KEEP
                                     else -> current.home
                                 },
                             homePhoto = if (keepsPhoto) old.photos[0] else current.homePhoto,
