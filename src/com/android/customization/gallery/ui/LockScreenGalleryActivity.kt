@@ -58,6 +58,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,7 +103,9 @@ class LockScreenGalleryActivity : Hilt_LockScreenGalleryActivity() {
         val store = GalleryStore.get(this)
         val startInGallery = intent.getBooleanExtra(EXTRA_GALLERY, false)
         val startOnClock = intent.getBooleanExtra(EXTRA_CLOCK, false)
-        lifecycleScope.launch(Dispatchers.IO) { adoptCurrentWallpaper(store) }
+        lifecycleScope.launch(Dispatchers.IO) {
+            adoptCurrentWallpaper(this@LockScreenGalleryActivity, store)
+        }
         lifecycleScope.launch {
             clockInteractor.allClocks.collect { clocks ->
                 SystemClocks.faces =
@@ -420,35 +424,47 @@ class LockScreenGalleryActivity : Hilt_LockScreenGalleryActivity() {
         }
     }
 
-    /** Saves the lock screen wallpaper the first time and whenever it changed elsewhere. */
-    private fun adoptCurrentWallpaper(store: GalleryStore) {
-        val id = GalleryApplier.lockWallpaperId(this)
-        if (store.lockScreens.isNotEmpty() && id == store.lockWallpaperId) return
-        val wm = WallpaperManager.getInstance(this)
-        val sharesHome = wm.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0
-        val info =
-            if (sharesHome) wm.wallpaperInfo else wm.getWallpaperInfo(WallpaperManager.FLAG_LOCK)
-        // A live wallpaper is not kept as a photo; the gallery's own ones are saved already.
-        if (store.lockScreens.isNotEmpty() && info != null) {
-            store.lockWallpaperId = id
-            return
-        }
-        val drawable = runCatching { wm.getDrawable(WallpaperManager.FLAG_LOCK) }.getOrNull()
-            ?: runCatching { wm.builtInDrawable }.getOrNull() ?: return
-        val (w, h) = GalleryApplier.screenSize(this)
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        drawable.setBounds(0, 0, w, h)
-        drawable.draw(Canvas(bitmap))
-        val file = File(File(filesDir, "gallery").apply { mkdirs() }, "${store.newId()}.jpg")
-        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-        val lockScreen = LockScreen(store.newId(),
-            GalleryWallpaper(Kind.PHOTO, photos = listOf(file.absolutePath)))
-        store.save(lockScreen)
-        store.setCurrent(lockScreen.id)
-        store.lockWallpaperId = id
-    }
-
     companion object {
+        /** Saves the lock screen wallpaper the first time and whenever it changed elsewhere. */
+        fun adoptCurrentWallpaper(context: Context, store: GalleryStore) {
+            val id = GalleryApplier.lockWallpaperId(context)
+            if (store.lockScreens.isNotEmpty() && id == store.lockWallpaperId) return
+            val wm = WallpaperManager.getInstance(context)
+            val sharesHome = wm.getWallpaperId(WallpaperManager.FLAG_LOCK) < 0
+            val info =
+                if (sharesHome) wm.wallpaperInfo else wm.getWallpaperInfo(WallpaperManager.FLAG_LOCK)
+            // A live wallpaper is not kept as a photo; the gallery's own ones are saved already.
+            if (store.lockScreens.isNotEmpty() && info != null) {
+                store.lockWallpaperId = id
+                return
+            }
+            val drawable = runCatching { wm.getDrawable(WallpaperManager.FLAG_LOCK) }.getOrNull()
+                ?: runCatching { wm.builtInDrawable }.getOrNull() ?: return
+            val (w, h) = GalleryApplier.screenSize(context)
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            // Scaled to fill the screen and centred, as the lock screen shows it.
+            val dw = drawable.intrinsicWidth
+            val dh = drawable.intrinsicHeight
+            if (dw > 0 && dh > 0) {
+                val scale = max(w.toFloat() / dw, h.toFloat() / dh)
+                val sw = (dw * scale).roundToInt()
+                val sh = (dh * scale).roundToInt()
+                val left = (w - sw) / 2
+                val top = (h - sh) / 2
+                drawable.setBounds(left, top, left + sw, top + sh)
+            } else {
+                drawable.setBounds(0, 0, w, h)
+            }
+            drawable.draw(Canvas(bitmap))
+            val file = File(File(context.filesDir, "gallery").apply { mkdirs() }, "${store.newId()}.jpg")
+            FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            val lockScreen = LockScreen(store.newId(),
+                GalleryWallpaper(Kind.PHOTO, photos = listOf(file.absolutePath)))
+            store.save(lockScreen)
+            store.setCurrent(lockScreen.id)
+            store.lockWallpaperId = id
+        }
+
         private val ApplyScope =
             kotlinx.coroutines.CoroutineScope(
                 kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO
