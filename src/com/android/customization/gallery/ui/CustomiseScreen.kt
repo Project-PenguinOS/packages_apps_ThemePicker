@@ -1,5 +1,6 @@
 package com.android.customization.gallery.ui
 
+import android.provider.Settings
 import android.app.WallpaperManager
 import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -601,6 +602,15 @@ private fun ClockSheet(
                 }
             }
         }
+        // Glass: the lock screen clock filled with the blurred wallpaper instead of a colour.
+        // SystemUI reads the same secure setting for every clock face.
+        var glass by remember {
+            mutableStateOf(Settings.Secure.getInt(context.contentResolver, CLOCK_GLASS_SETTING, 0) != 0)
+        }
+        TuningSwitch(stringResource(R.string.gallery_clock_glass), glass) {
+            glass = it
+            Settings.Secure.putInt(context.contentResolver, CLOCK_GLASS_SETTING, if (it) 1 else 0)
+        }
         if (clock.face > 0) {
             Text(stringResource(R.string.gallery_clock_adjust), color = Color.White,
                 fontSize = 20.sp, fontWeight = FontWeight.Bold,
@@ -633,6 +643,8 @@ private fun ClockSheet(
         }
     }
 }
+
+private const val CLOCK_GLASS_SETTING = "lock_screen_clock_glass"
 
 private val GRADIENT_COLOURS = listOf(0xFF00E5FF.toInt(), 0xFFFF2DAA.toInt(),
     0xFFFFD60A.toInt(), 0xFFFF9F0A.toInt(), 0xFF30D158.toInt(), 0xFFBF5AF2.toInt(),
