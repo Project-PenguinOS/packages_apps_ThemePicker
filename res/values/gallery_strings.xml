@@ -38,6 +38,7 @@
     <string name="gallery_clock_gradient_position">Gradient position</string>
     <string name="gallery_clock_gradient_spread">Gradient spread</string>
     <string name="gallery_clock_glass">Glass (blurred wallpaper instead of colour)</string>
+    <string name="gallery_clock_pixel_dynamic">Small clock with notifications (Pixel style)</string>
     <string name="gallery_clock_adjust">Adjust</string>
     <string name="gallery_clock_size">Size</string>
     <string name="gallery_clock_opacity">Opacity</string>

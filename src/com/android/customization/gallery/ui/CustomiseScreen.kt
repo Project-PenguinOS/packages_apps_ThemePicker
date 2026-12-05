@@ -611,6 +611,17 @@ private fun ClockSheet(
             glass = it
             Settings.Secure.putInt(context.contentResolver, CLOCK_GLASS_SETTING, if (it) 1 else 0)
         }
+        // Pixel style: the clock turns small when notifications show instead of staying large.
+        var pixelDynamic by remember {
+            mutableStateOf(
+                Settings.Secure.getInt(context.contentResolver, PIXEL_DYNAMIC_CLOCK_SETTING, 0) != 0
+            )
+        }
+        TuningSwitch(stringResource(R.string.gallery_clock_pixel_dynamic), pixelDynamic) {
+            pixelDynamic = it
+            Settings.Secure.putInt(
+                context.contentResolver, PIXEL_DYNAMIC_CLOCK_SETTING, if (it) 1 else 0)
+        }
         if (clock.face > 0) {
             Text(stringResource(R.string.gallery_clock_adjust), color = Color.White,
                 fontSize = 20.sp, fontWeight = FontWeight.Bold,
@@ -645,6 +656,7 @@ private fun ClockSheet(
 }
 
 private const val CLOCK_GLASS_SETTING = "lock_screen_clock_glass"
+private const val PIXEL_DYNAMIC_CLOCK_SETTING = "lock_screen_clock_pixel_dynamic"
 
 private val GRADIENT_COLOURS = listOf(0xFF00E5FF.toInt(), 0xFFFF2DAA.toInt(),
     0xFFFFD60A.toInt(), 0xFFFF9F0A.toInt(), 0xFF30D158.toInt(), 0xFFBF5AF2.toInt(),
