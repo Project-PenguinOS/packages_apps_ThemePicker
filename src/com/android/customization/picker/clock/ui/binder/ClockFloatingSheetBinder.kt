@@ -17,6 +17,7 @@
 package com.android.customization.picker.clock.ui.binder
 
 import android.content.Context
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
@@ -72,6 +73,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+
+/** Same as SystemUI's lock screen clock glass setting. */
+private const val CLOCK_GLASS_SETTING = "lock_screen_clock_glass"
 
 object ClockFloatingSheetBinder {
     private const val SLIDER_ENABLED_ALPHA = 1f
@@ -260,6 +264,51 @@ object ClockFloatingSheetBinder {
             setColor = { color ->
                 clockColorContent
                     .requireViewById<TextView>(R.id.clock_color_description)
+                    .setTextColor(color)
+            },
+            color = colorUpdateViewModel.colorOnSurfaceVariant,
+            shouldAnimate = isClockColorActive,
+            lifecycleOwner = lifecycleOwner,
+        )
+
+        // Clock glass: the clock filled with the blurred wallpaper instead of its color
+        val clockGlassSwitch: MaterialSwitch =
+            clockColorContent.requireViewById(R.id.clock_glass_switch)
+        val resolver = appContext.contentResolver
+        val clockGlassOn = Settings.Secure.getInt(resolver, CLOCK_GLASS_SETTING, 0) != 0
+        clockGlassSwitch.isChecked = clockGlassOn
+        var clockGlassColors =
+            SwitchColorBinder.bind(
+                switch = clockGlassSwitch,
+                isChecked = clockGlassOn,
+                colorUpdateViewModel = colorUpdateViewModel,
+                shouldAnimateColor = isClockColorActive,
+                lifecycleOwner = lifecycleOwner,
+            )
+        clockGlassSwitch.setOnCheckedChangeListener { _, checked ->
+            Settings.Secure.putInt(resolver, CLOCK_GLASS_SETTING, if (checked) 1 else 0)
+            clockGlassColors.destroy()
+            clockGlassColors =
+                SwitchColorBinder.bind(
+                    switch = clockGlassSwitch,
+                    isChecked = checked,
+                    colorUpdateViewModel = colorUpdateViewModel,
+                    shouldAnimateColor = isClockColorActive,
+                    lifecycleOwner = lifecycleOwner,
+                )
+        }
+        ColorUpdateBinder.bind(
+            setColor = { color ->
+                clockColorContent.requireViewById<TextView>(R.id.clock_glass_title).setTextColor(color)
+            },
+            color = colorUpdateViewModel.colorOnSurface,
+            shouldAnimate = isClockColorActive,
+            lifecycleOwner = lifecycleOwner,
+        )
+        ColorUpdateBinder.bind(
+            setColor = { color ->
+                clockColorContent
+                    .requireViewById<TextView>(R.id.clock_glass_description)
                     .setTextColor(color)
             },
             color = colorUpdateViewModel.colorOnSurfaceVariant,

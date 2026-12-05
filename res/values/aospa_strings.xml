@@ -8,4 +8,8 @@
     <!-- Label for the buttons to change the clock style. [CHAR LIMIT=32] -->
     <string name="clock_style_title">Clock style</string>
 
+    <!-- Title of the switch that fills the lock screen clock with the blurred wallpaper. [CHAR LIMIT=30] -->
+    <string name="clock_glass_title">Glass</string>
+    <!-- Description of the clock glass switch. [CHAR LIMIT=NONE] -->
+    <string name="clock_glass_description">Fill the clock with the blurred wallpaper instead of a color</string>
 </resources>

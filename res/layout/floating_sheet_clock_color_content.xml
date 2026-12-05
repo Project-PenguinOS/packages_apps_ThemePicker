@@ -81,4 +81,48 @@
         app:trackHeight="@dimen/slider_track_height"
         app:thumbHeight="@dimen/slider_thumb_height"
         android:theme="@style/Theme.Material3.DynamicColors.DayNight" />
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp">
+
+        <TextView
+            android:id="@+id/clock_glass_title"
+            style="@style/CustomizationOptionEntryTitleTextStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="@string/clock_glass_title"
+            android:layout_marginStart="@dimen/floating_sheet_content_horizontal_padding"
+            android:layout_marginEnd="@dimen/floating_sheet_clock_style_clock_size_text_margin_end"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/clock_glass_switch"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toTopOf="@+id/clock_glass_description" />
+
+        <TextView
+            android:id="@+id/clock_glass_description"
+            style="@style/CustomizationOptionEntrySubtitleTextStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/floating_sheet_content_horizontal_padding"
+            android:layout_marginEnd="@dimen/floating_sheet_clock_style_clock_size_text_margin_end"
+            android:text="@string/clock_glass_description"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/clock_glass_switch"
+            app:layout_constraintTop_toBottomOf="@+id/clock_glass_title"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            style="@style/SettingslibSwitchStyle.Expressive"
+            android:id="@+id/clock_glass_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/floating_sheet_content_horizontal_padding"
+            android:clickable="true"
+            app:layout_constraintTop_toTopOf="@+id/clock_glass_title"
+            app:layout_constraintBottom_toBottomOf="@+id/clock_glass_description"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:theme="@style/Theme.Material3.DynamicColors.DayNight" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </LinearLayout>
