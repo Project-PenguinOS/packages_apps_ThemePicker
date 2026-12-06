@@ -64,6 +64,16 @@ import com.android.customization.gallery.CustomClocks
 import com.android.customization.gallery.GalleryRenderer
 import com.android.customization.gallery.GalleryWallpaper
 import com.android.customization.gallery.GalleryWeather
+import android.graphics.BitmapFactory
+import android.provider.Settings
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
+import com.android.customization.gallery.GalleryStore
 import java.io.File
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
@@ -324,6 +334,8 @@ fun LockScreenCard(
     var clockReady by remember { mutableStateOf(clock.face == 0) }
     if (wallpaperReady && clockReady && onReady != null) LaunchedEffect(Unit) { onReady() }
     val onLight = rememberTopLight(wallpaper)
+    val glass = rememberClockGlass()
+    val subject = rememberDepthSubject(wallpaper)
     BoxWithConstraints(
         modifier
             .clip(shape)
@@ -336,23 +348,132 @@ fun LockScreenCard(
         }
         if (live && wallpaper.isAnimated) LiveWallpaper(wallpaper, Modifier.fillMaxSize(), weather)
         if (clock.face > 0) {
-            CustomClockLayer(clock) { clockReady = true }
+            GlassClock(wallpaper, weather, fullScreen, glass) {
+                CustomClockLayer(clock) { clockReady = true }
+            }
+            subject?.let { DepthSubject(it) }
             return@BoxWithConstraints
         }
         val clockHeight = maxHeight * if (clock.small) 0.06f else 0.24f
         val dateSize = (maxWidth.value * 0.055f).sp
-        Column(
-            Modifier.fillMaxWidth().padding(top = maxHeight * 0.1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                dateString(),
-                color = if (onLight) Color(0xFF1C1C1E) else Color.White,
-                fontSize = dateSize,
-                fontWeight = FontWeight.Medium,
-            )
-            ClockText(clock, clockHeight, fixedTime = fixedTime, onLight = onLight)
+        val top = maxHeight * 0.1f
+        GlassClock(wallpaper, weather, fullScreen, glass) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = top),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    dateString(),
+                    color = if (onLight) Color(0xFF1C1C1E) else Color.White,
+                    fontSize = dateSize,
+                    fontWeight = FontWeight.Medium,
+                )
+                ClockText(clock, clockHeight, fixedTime = fixedTime, onLight = onLight)
+            }
         }
+        subject?.let { DepthSubject(it) }
+    }
+}
+
+/** Whether the lock screen clock is drawn as glass (the picker's clock glass switch). */
+@Composable
+private fun rememberClockGlass(): Boolean {
+    val context = LocalContext.current
+    return remember {
+        Settings.Secure.getInt(context.contentResolver, "lock_screen_clock_glass", 0) != 0
+    }
+}
+
+/**
+ * The depth wallpaper's cut-out of [wallpaper], when it is the lock screen applied now: the
+ * subject SystemUI lifts over the clock was cut from that photo only.
+ */
+@Composable
+private fun rememberDepthSubject(wallpaper: GalleryWallpaper): Bitmap? {
+    val context = LocalContext.current
+    val subject by produceState<Bitmap?>(null, wallpaper) {
+        value = if (!wallpaper.depth || wallpaper.kind.live) null else withContext(Dispatchers.IO) {
+            val store = GalleryStore.get(context)
+            val current = store.lockScreens.firstOrNull { it.id == store.currentId }
+            val resolver = context.contentResolver
+            val path = Settings.System.getString(resolver, "depth_wallpaper_subject_image_uri")
+            if (current?.wallpaper != wallpaper || path.isNullOrEmpty() ||
+                    Settings.System.getInt(resolver, "depth_wallpaper_enabled", 0) == 0) {
+                null
+            } else {
+                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+            }
+        }
+    }
+    return subject
+}
+
+@Composable
+private fun DepthSubject(subject: Bitmap) {
+    Image(subject.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+}
+
+/** Draws [content] (the clock) as the lock screen's clock glass when [glass] is on. */
+@Composable
+private fun GlassClock(
+    wallpaper: GalleryWallpaper,
+    weather: GalleryWeather.Snapshot?,
+    fullScreen: Boolean,
+    glass: Boolean,
+    content: @Composable () -> Unit,
+) {
+    if (!glass) {
+        content()
+        return
+    }
+    Box(Modifier.fillMaxSize()) {
+        // The shadow: the clock's shape in black, blurred and dropped a little.
+        Box(
+            Modifier.fillMaxSize()
+                .offset(y = 2.dp)
+                .blur(6.dp)
+                .graphicsLayer { alpha = 0.3f }
+                .drawWithContent {
+                    val tint = Paint().apply {
+                        colorFilter = ColorFilter.tint(Color.Black, BlendMode.SrcIn)
+                    }
+                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), tint) }
+                    drawContent()
+                    drawIntoCanvas { it.restore() }
+                }
+        ) { content() }
+        // The glass: the blurred wallpaper, kept only where the clock draws.
+        Box(
+            Modifier.fillMaxSize().drawWithContent {
+                drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+                drawContent()
+                drawIntoCanvas { it.restore() }
+            }
+        ) {
+            WallpaperImage(wallpaper, Modifier.fillMaxSize().blur(14.dp), weather, fullScreen)
+            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.16f)))
+            Box(
+                Modifier.fillMaxSize().drawWithContent {
+                    val mask = Paint().apply { blendMode = BlendMode.DstIn }
+                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), mask) }
+                    drawContent()
+                    drawIntoCanvas { it.restore() }
+                }
+            ) { content() }
+        }
+        // The rim: a faint white sheen over the glyphs.
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer { alpha = 0.18f }
+                .drawWithContent {
+                    val tint = Paint().apply {
+                        colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn)
+                    }
+                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), tint) }
+                    drawContent()
+                    drawIntoCanvas { it.restore() }
+                }
+        ) { content() }
     }
 }
 
