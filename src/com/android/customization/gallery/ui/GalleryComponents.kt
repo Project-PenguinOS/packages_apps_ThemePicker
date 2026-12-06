@@ -66,12 +66,13 @@ import com.android.customization.gallery.GalleryWallpaper
 import com.android.customization.gallery.GalleryWeather
 import android.graphics.BitmapFactory
 import android.provider.Settings
-import androidx.compose.ui.draw.blur
+import android.util.LruCache
+import androidx.compose.ui.graphics.CompositingStrategy
+import com.android.customization.gallery.GalleryApplier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import com.android.customization.gallery.GalleryStore
 import java.io.File
@@ -348,7 +349,7 @@ fun LockScreenCard(
         }
         if (live && wallpaper.isAnimated) LiveWallpaper(wallpaper, Modifier.fillMaxSize(), weather)
         if (clock.face > 0) {
-            GlassClock(wallpaper, weather, fullScreen, glass) {
+            GlassClock(wallpaper, weather, glass) {
                 CustomClockLayer(clock) { clockReady = true }
             }
             subject?.let { DepthSubject(it) }
@@ -357,7 +358,7 @@ fun LockScreenCard(
         val clockHeight = maxHeight * if (clock.small) 0.06f else 0.24f
         val dateSize = (maxWidth.value * 0.055f).sp
         val top = maxHeight * 0.1f
-        GlassClock(wallpaper, weather, fullScreen, glass) {
+        GlassClock(wallpaper, weather, glass) {
             Column(
                 Modifier.fillMaxWidth().padding(top = top),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -401,7 +402,9 @@ private fun rememberDepthSubject(wallpaper: GalleryWallpaper): Bitmap? {
                     Settings.System.getInt(resolver, "depth_wallpaper_enabled", 0) == 0) {
                 null
             } else {
-                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+                // Half size: it is only ever shown in a card, never full screen.
+                val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
             }
         }
     }
@@ -418,7 +421,6 @@ private fun DepthSubject(subject: Bitmap) {
 private fun GlassClock(
     wallpaper: GalleryWallpaper,
     weather: GalleryWeather.Snapshot?,
-    fullScreen: Boolean,
     glass: Boolean,
     content: @Composable () -> Unit,
 ) {
@@ -426,55 +428,47 @@ private fun GlassClock(
         content()
         return
     }
-    Box(Modifier.fillMaxSize()) {
-        // The shadow: the clock's shape in black, blurred and dropped a little.
-        Box(
-            Modifier.fillMaxSize()
-                .offset(y = 2.dp)
-                .blur(6.dp)
-                .graphicsLayer { alpha = 0.3f }
-                .drawWithContent {
-                    val tint = Paint().apply {
-                        colorFilter = ColorFilter.tint(Color.Black, BlendMode.SrcIn)
-                    }
-                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), tint) }
-                    drawContent()
-                    drawIntoCanvas { it.restore() }
-                }
-        ) { content() }
-        // The glass: the blurred wallpaper, kept only where the clock draws.
+    val blurred = rememberGlassWallpaper(wallpaper, weather)
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    ) {
+        blurred?.let {
+            Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.22f)))
         Box(
             Modifier.fillMaxSize().drawWithContent {
-                drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+                val mask = Paint().apply { blendMode = BlendMode.DstIn }
+                drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), mask) }
                 drawContent()
                 drawIntoCanvas { it.restore() }
             }
-        ) {
-            WallpaperImage(wallpaper, Modifier.fillMaxSize().blur(14.dp), weather, fullScreen)
-            Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.16f)))
-            Box(
-                Modifier.fillMaxSize().drawWithContent {
-                    val mask = Paint().apply { blendMode = BlendMode.DstIn }
-                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), mask) }
-                    drawContent()
-                    drawIntoCanvas { it.restore() }
-                }
-            ) { content() }
-        }
-        // The rim: a faint white sheen over the glyphs.
-        Box(
-            Modifier.fillMaxSize()
-                .graphicsLayer { alpha = 0.18f }
-                .drawWithContent {
-                    val tint = Paint().apply {
-                        colorFilter = ColorFilter.tint(Color.White, BlendMode.SrcIn)
-                    }
-                    drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), tint) }
-                    drawContent()
-                    drawIntoCanvas { it.restore() }
-                }
         ) { content() }
     }
+}
+
+private val glassWallpapers = object : LruCache<GalleryWallpaper, Bitmap>(8) {}
+
+/** [wallpaper] drawn at a sixth of the screen and blurred, shared by every card showing it. */
+@Composable
+private fun rememberGlassWallpaper(
+    wallpaper: GalleryWallpaper,
+    weather: GalleryWeather.Snapshot?,
+): Bitmap? {
+    val context = LocalContext.current
+    val blurred by produceState(glassWallpapers.get(wallpaper), wallpaper) {
+        if (value != null) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val display = context.resources.displayMetrics
+            val w = (display.widthPixels / 6).coerceAtLeast(1)
+            val h = (display.heightPixels / 6).coerceAtLeast(1)
+            val small = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            GalleryRenderer.draw(context, android.graphics.Canvas(small), wallpaper, w, h,
+                weather = weather)
+            GalleryApplier.blur(small, 4f).also { glassWallpapers.put(wallpaper, it) }
+        }
+    }
+    return blurred
 }
 
 /** The clock turns dark over light wallpapers, as the real one does. */
