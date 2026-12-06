@@ -88,7 +88,13 @@ class PairWallpaperActivity : ComponentActivity() {
                         )
                     // The effect stays on the new photo; it still runs into the home screen.
                     current.wallpaper.effect != 0 ->
-                        current.copy(wallpaper = photo.copy(effect = current.wallpaper.effect))
+                        current.copy(
+                            wallpaper =
+                                photo.copy(
+                                    effect = current.wallpaper.effect,
+                                    depth = current.wallpaper.depth,
+                                )
+                        )
                     else -> {
                         val old = current.wallpaper
                         // A home screen that was the same photo keeps that photo.
@@ -96,7 +102,8 @@ class PairWallpaperActivity : ComponentActivity() {
                             current.home == HomeStyle.PAIR && old.kind == Kind.PHOTO &&
                                 old.photos.size == 1
                         current.copy(
-                            wallpaper = photo,
+                            // The depth effect belongs to the pair, so the new photo keeps it.
+                            wallpaper = photo.copy(depth = old.depth),
                             home =
                                 when {
                                     keepsPhoto -> HomeStyle.PHOTO

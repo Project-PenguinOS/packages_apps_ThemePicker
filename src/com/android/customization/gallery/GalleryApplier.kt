@@ -18,6 +18,7 @@ import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
 import com.android.wallpaper.module.InjectorProvider
+import com.android.wallpaper.picker.customization.data.repository.WallpaperRepository2
 import kotlin.math.max
 import kotlin.math.min
 
@@ -106,6 +107,8 @@ object GalleryApplier {
         // its preview would show, and then set, the wallpapers from before this change.
         InjectorProvider.getInjector().getCurrentWallpaperInfoFactory(context)
             .clearCurrentWallpaperInfos()
+        // Applied off the picker screen, which can miss the change while it is stopped.
+        WallpaperRepository2.requestRefresh()
         store.setCurrent(lockScreen.id)
         store.lockWallpaperId = lockWallpaperId(context)
         store.pruneImportedPhotos()

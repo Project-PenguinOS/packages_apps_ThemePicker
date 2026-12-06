@@ -88,6 +88,7 @@ class GalleryStore private constructor(private val context: Context) {
         prefs.edit().apply {
             if (wallpaper == null) remove(key) else putString(key, wallpaper.toJson().toString())
         }.commit()
+        ClockGlassWallpaperProvider.notifyChanged(context)
     }
 
     /** The lock wallpaper the gallery last set or adopted; any other one was set elsewhere. */

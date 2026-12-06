@@ -117,6 +117,7 @@ class GalleryWallpaperService : WallpaperService() {
         private fun advanceShuffle() {
             store.shuffleIndex = store.shuffleIndex + 1
             store.shuffleChangedAt = System.currentTimeMillis()
+            ClockGlassWallpaperProvider.notifyChanged(this@GalleryWallpaperService)
         }
 
         private fun dayOf(ms: Long) =

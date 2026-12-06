@@ -138,6 +138,13 @@
             </intent-filter>
         </activity>
 
+        <!-- The gallery live wallpaper as a picture, for the SystemUI clock glass. -->
+        <provider
+            android:name="com.android.customization.gallery.ClockGlassWallpaperProvider"
+            android:authorities="com.android.wallpaper.clockglass"
+            android:exported="true"
+            android:readPermission="android.permission.STATUS_BAR_SERVICE" />
+
         <service
             android:name="com.android.customization.gallery.GalleryEffectService"
             android:label="@string/gallery_effects_wallpaper"
