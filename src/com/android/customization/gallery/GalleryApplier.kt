@@ -30,6 +30,8 @@ object GalleryApplier {
     private const val ACTION_EXTRACT_DEPTH = "com.android.settings.action.EXTRACT_DEPTH_SUBJECT_NOW"
     const val DEPTH_SUBJECT = "depth_wallpaper_subject_image_uri"
     private const val SUBJECT_TIMEOUT_MS = 15_000L
+    // Settings can take well over half a minute to cut a subject out; the card waits for it.
+    private const val KEEP_SUBJECT_TIMEOUT_MS = 120_000L
     // The photo was just put on the lock screen, so the depth extractor may cut that out
     private const val EXTRA_FROM_LOCK = "from_lock"
 
@@ -166,7 +168,7 @@ object GalleryApplier {
     /** Waits for the subject cut from [wallpaper], then keeps a copy for its card. */
     private fun keepSubject(context: Context, wallpaper: GalleryWallpaper, before: String?) {
         val resolver = context.contentResolver
-        val deadline = SystemClock.uptimeMillis() + SUBJECT_TIMEOUT_MS
+        val deadline = SystemClock.uptimeMillis() + KEEP_SUBJECT_TIMEOUT_MS
         var path = Settings.System.getString(resolver, DEPTH_SUBJECT)
         while (path == before && SystemClock.uptimeMillis() < deadline) {
             SystemClock.sleep(200)
