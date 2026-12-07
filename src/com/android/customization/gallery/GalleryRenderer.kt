@@ -56,7 +56,7 @@ object GalleryRenderer {
             Kind.EMOJI -> emoji(canvas, wallpaper, w, h).let { false }
             Kind.KALEIDOSCOPE -> kaleidoscope(context, canvas, wallpaper, w, h).let { false }
             Kind.PHOTO -> photo(context, canvas, wallpaper.photos.firstOrNull(), wallpaper.variant,
-                w, h).let { false }
+                w, h, wallpaper.zoom, wallpaper.panX, wallpaper.panY).let { false }
             Kind.PAPER -> paper(context, canvas, wallpaper.variant, w, h).let { false }
             Kind.SHUFFLE -> {
                 val photos = wallpaper.photos
@@ -76,7 +76,10 @@ object GalleryRenderer {
      * Blocking; call off the main thread. Null for moving wallpapers.
      */
     fun effectSource(context: Context, wallpaper: GalleryWallpaper): String? {
-        if (wallpaper.kind == GalleryWallpaper.Kind.PHOTO) return wallpaper.photos.firstOrNull()
+        // A photo placed by hand is drawn once like any other wall, so effects keep the framing.
+        if (wallpaper.kind == GalleryWallpaper.Kind.PHOTO && !wallpaper.isFramed) {
+            return wallpaper.photos.firstOrNull()
+        }
         if (wallpaper.kind.live) return null
         // Keyed on what is drawn, not on the effect or depth chosen for it.
         val key = wallpaper.copy(effect = 0, depth = false).hashCode().toUInt().toString(16)
@@ -447,25 +450,38 @@ object GalleryRenderer {
         return ColorMatrixColorFilter(matrix)
     }
 
-    fun drawCentreCrop(canvas: Canvas, bitmap: Bitmap, w: Float, h: Float, paint: Paint) {
-        val scale = max(w / bitmap.width, h / bitmap.height)
+    fun drawCentreCrop(canvas: Canvas, bitmap: Bitmap, w: Float, h: Float, paint: Paint) =
+        drawFramed(canvas, bitmap, w, h, paint)
+
+    /** [bitmap] filling [w] x [h], zoomed and moved as [GalleryWallpaper.zoom] and pan say. */
+    fun drawFramed(canvas: Canvas, bitmap: Bitmap, w: Float, h: Float, paint: Paint,
+            zoom: Float = 1f, panX: Float = 0f, panY: Float = 0f) {
+        val source = framedSource(bitmap.width, bitmap.height, w, h, zoom, panX, panY)
+        canvas.drawBitmap(bitmap, Rect(source.left.toInt(), source.top.toInt(),
+            source.right.toInt(), source.bottom.toInt()), RectF(0f, 0f, w, h), paint)
+    }
+
+    /** The part of a [bw] x [bh] photo a [w] x [h] screen shows at this framing. */
+    fun framedSource(bw: Int, bh: Int, w: Float, h: Float, zoom: Float, panX: Float,
+            panY: Float): RectF {
+        val scale = max(w / bw, h / bh) * zoom.coerceAtLeast(1f)
         val sw = w / scale
         val sh = h / scale
-        val left = ((bitmap.width - sw) / 2).toInt()
-        val top = ((bitmap.height - sh) / 2).toInt()
-        canvas.drawBitmap(bitmap, Rect(left, top, left + sw.toInt(), top + sh.toInt()),
-            RectF(0f, 0f, w, h), paint)
+        val left = (bw - sw) / 2 * (1 + panX.coerceIn(-1f, 1f))
+        val top = (bh - sh) / 2 * (1 + panY.coerceIn(-1f, 1f))
+        return RectF(left, top, left + sw, top + sh)
     }
 
     private fun photo(context: Context, canvas: Canvas, path: String?, filter: Int, w: Float,
-            h: Float) {
-        val bitmap = path?.let { loadPhoto(context, it, max(w, h).toInt()) }
+            h: Float, zoom: Float = 1f, panX: Float = 0f, panY: Float = 0f) {
+        // Larger when zoomed in, so the part on screen stays sharp.
+        val bitmap = path?.let { loadPhoto(context, it, (max(w, h) * zoom).toInt().coerceAtMost(4096)) }
         if (bitmap == null) {
             canvas.drawColor(0xFF202124.toInt())
             return
         }
         val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = filter(filter) }
-        drawCentreCrop(canvas, bitmap, w, h, paint)
+        drawFramed(canvas, bitmap, w, h, paint, zoom, panX, panY)
     }
 
     private fun kaleidoscope(context: Context, canvas: Canvas, wallpaper: GalleryWallpaper,

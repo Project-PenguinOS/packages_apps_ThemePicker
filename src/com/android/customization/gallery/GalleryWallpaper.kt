@@ -17,6 +17,14 @@ data class GalleryWallpaper(
     val depth: Boolean = false,
     /** A [GalleryEffect] ordinal, for photos. */
     val effect: Int = 0,
+    /** How far a photo is zoomed in past filling the screen, 1 for not at all. */
+    val zoom: Float = 1f,
+    /**
+     * Where a photo sits in the room zoom and its shape leave, from -1 (its left or top edge on
+     * the screen's) through 0 (centred) to 1, so it fits any screen size and orientation.
+     */
+    val panX: Float = 0f,
+    val panY: Float = 0f,
 ) {
     enum class Kind(val live: Boolean) {
         COLOUR(false),
@@ -40,6 +48,10 @@ data class GalleryWallpaper(
     val isAnimated: Boolean
         get() = kind == Kind.BUBBLES || kind == Kind.WEATHER
 
+    /** The photo is placed by hand rather than centred to fill the screen. */
+    val isFramed: Boolean
+        get() = zoom != 1f || panX != 0f || panY != 0f
+
     fun toJson(): JSONObject =
         JSONObject()
             .put("kind", kind.name)
@@ -50,8 +62,15 @@ data class GalleryWallpaper(
             .put("shuffle", shuffle.name)
             .put("depth", depth)
             .put("effect", effect)
+            .apply {
+                if (zoom != 1f) put("zoom", zoom.toDouble())
+                if (panX != 0f) put("panX", panX.toDouble())
+                if (panY != 0f) put("panY", panY.toDouble())
+            }
 
     companion object {
+        const val MAX_ZOOM = 4f
+
         const val ASTRO_EARTH = 0
         const val ASTRO_EARTH_DETAIL = 1
         const val ASTRO_MOON = 2
@@ -89,6 +108,9 @@ data class GalleryWallpaper(
                         .getOrDefault(Shuffle.ON_LOCK),
                 depth = json.optBoolean("depth"),
                 effect = json.optInt("effect"),
+                zoom = json.optDouble("zoom", 1.0).toFloat().coerceIn(1f, MAX_ZOOM),
+                panX = json.optDouble("panX", 0.0).toFloat().coerceIn(-1f, 1f),
+                panY = json.optDouble("panY", 0.0).toFloat().coerceIn(-1f, 1f),
             )
         }
     }

@@ -142,6 +142,10 @@ fun CustomiseScreen(
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         LiveWallpaper(wallpaper, Modifier.fillMaxSize(), weather)
+        // A photo can be zoomed and moved; drawn from the photo itself so it follows the fingers.
+        val isPhoto = wallpaper.kind == Kind.PHOTO
+        val frame = rememberPhotoFrame(wallpaper)
+        if (isPhoto) FramedPhoto(wallpaper, frame, Modifier.fillMaxSize())
         val effect = GalleryEffect.of(wallpaper.effect)
         // Any still wall can take an effect; the ones that are not photos are drawn to a file.
         val source by produceState<String?>(null, wallpaper.copy(effect = 0, depth = false)) {
@@ -150,8 +154,11 @@ fun CustomiseScreen(
             }
         }
         val photo = source
-        if (effect != GalleryEffect.NONE && photo != null) {
+        if (effect != GalleryEffect.NONE && photo != null && !frame.moving) {
             EffectPreview(photo, effect, Modifier.fillMaxSize())
+        }
+        if (isPhoto) {
+            Box(Modifier.fillMaxSize().photoFraming(wallpaper, frame) { wallpaper = it })
         }
         val onLight = rememberTopLight(wallpaper)
         if (clock.face > 0) {
@@ -184,7 +191,7 @@ fun CustomiseScreen(
         }
 
         // The subject over the clock, as on the lock screen, once this photo was applied with it.
-        rememberDepthSubject(wallpaper, sampleSize = 1)?.let { DepthSubject(it) }
+        rememberDepthSubject(wallpaper, sampleSize = 1)?.let { if (!frame.moving) DepthSubject(it) }
 
         Row(
             Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 20.dp,
