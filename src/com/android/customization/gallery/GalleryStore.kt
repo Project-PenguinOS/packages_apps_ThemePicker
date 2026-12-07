@@ -7,6 +7,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.util.UUID
 import kotlin.math.max
 import org.json.JSONArray
@@ -132,6 +133,33 @@ class GalleryStore private constructor(private val context: Context) {
         File(context.filesDir, "gallery").listFiles()?.forEach {
             if (it.absolutePath !in used) it.delete()
         }
+        val subjects = lockScreens.filter { it.wallpaper.depth }
+            .map { depthSubjectFile(it.wallpaper).name }.toSet()
+        File(context.filesDir, DEPTH_DIR).listFiles()?.forEach {
+            if (it.name !in subjects) it.delete()
+        }
+    }
+
+    /**
+     * The depth subject cut from [wallpaper] when it was last applied. SystemUI keeps only the
+     * subject of the lock screen on now, so the cards of the others keep their own copy.
+     */
+    fun depthSubjectFile(wallpaper: GalleryWallpaper): File {
+        val json = wallpaper.copy(depth = false, effect = 0).toJson().toString()
+        val key = MessageDigest.getInstance("SHA-256").digest(json.toByteArray())
+            .take(16).joinToString("") { "%02x".format(it) }
+        return File(File(context.filesDir, DEPTH_DIR), "$key.png")
+    }
+
+    /** Blocking. Keeps a copy of the subject SystemUI uses for [wallpaper]. */
+    fun keepDepthSubject(wallpaper: GalleryWallpaper, path: String) {
+        val target = depthSubjectFile(wallpaper)
+        runCatching {
+            target.parentFile?.mkdirs()
+            val temp = File(target.parentFile, target.name + ".tmp")
+            File(path).copyTo(temp, overwrite = true)
+            if (!temp.renameTo(target)) temp.delete()
+        }
     }
 
     companion object {
@@ -143,6 +171,7 @@ class GalleryStore private constructor(private val context: Context) {
         private const val KEY_SHUFFLE_INDEX = "shuffle_index"
         private const val KEY_SHUFFLE_AT = "shuffle_at"
         private const val KEY_LOCK_WALLPAPER_ID = "lock_wallpaper_id"
+        private const val DEPTH_DIR = "gallery-depth"
 
         const val PACK_EMOJI = "emoji"
         const val PACK_KALEIDOSCOPE = "kaleidoscope"

@@ -386,25 +386,32 @@ private fun rememberClockGlass(): Boolean {
 }
 
 /**
- * The depth wallpaper's cut-out of [wallpaper], when it is the lock screen applied now: the
- * subject SystemUI lifts over the clock was cut from that photo only.
+ * The depth subject cut from [wallpaper] when it was applied: the copy the gallery kept for it, or
+ * SystemUI's own while it is the lock screen on now. Null for a photo never applied with depth.
  */
 @Composable
-private fun rememberDepthSubject(wallpaper: GalleryWallpaper): Bitmap? {
+internal fun rememberDepthSubject(wallpaper: GalleryWallpaper, sampleSize: Int = 2): Bitmap? {
     val context = LocalContext.current
-    val subject by produceState<Bitmap?>(null, wallpaper) {
+    val subject by produceState<Bitmap?>(null, wallpaper, sampleSize) {
         value = if (!wallpaper.depth || wallpaper.kind.live) null else withContext(Dispatchers.IO) {
             val store = GalleryStore.get(context)
-            val current = store.lockScreens.firstOrNull { it.id == store.currentId }
-            val resolver = context.contentResolver
-            val path = Settings.System.getString(resolver, "depth_wallpaper_subject_image_uri")
-            if (current?.wallpaper != wallpaper || path.isNullOrEmpty() ||
-                    Settings.System.getInt(resolver, "depth_wallpaper_enabled", 0) == 0) {
-                null
-            } else {
-                // Half size: it is only ever shown in a card, never full screen.
-                val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-                runCatching { BitmapFactory.decodeFile(path, options) }.getOrNull()
+            val kept = store.depthSubjectFile(wallpaper)
+            val path = if (kept.exists()) kept.path else {
+                val current = store.lockScreens.firstOrNull { it.id == store.currentId }
+                val resolver = context.contentResolver
+                val system = Settings.System.getString(resolver, GalleryApplier.DEPTH_SUBJECT)
+                if (current?.wallpaper != wallpaper || system.isNullOrEmpty() ||
+                        Settings.System.getInt(resolver, "depth_wallpaper_enabled", 0) == 0) {
+                    null
+                } else {
+                    // Applied before the gallery kept subjects: keep this one now.
+                    store.keepDepthSubject(wallpaper, system)
+                    system
+                }
+            }
+            path?.let {
+                val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                runCatching { BitmapFactory.decodeFile(it, options) }.getOrNull()
             }
         }
     }
@@ -412,7 +419,7 @@ private fun rememberDepthSubject(wallpaper: GalleryWallpaper): Bitmap? {
 }
 
 @Composable
-private fun DepthSubject(subject: Bitmap) {
+internal fun DepthSubject(subject: Bitmap) {
     Image(subject.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
 }
 

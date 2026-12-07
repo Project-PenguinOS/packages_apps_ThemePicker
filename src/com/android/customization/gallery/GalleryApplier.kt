@@ -46,6 +46,7 @@ object GalleryApplier {
         val (w, h) = screenSize(context)
         val wallpaper = lockScreen.wallpaper
         val live = ComponentName(context, GalleryWallpaperService::class.java)
+        val subjectBefore = Settings.System.getString(context.contentResolver, DEPTH_SUBJECT)
         try {
             if (wallpaper.effect != 0) {
                 // An effect runs from the lock screen into the home screen, so it covers both.
@@ -102,7 +103,9 @@ object GalleryApplier {
             Log.e(TAG, "Could not set the wallpaper", e)
             return
         }
-        applyDepth(context, !wallpaper.kind.live && wallpaper.depth, extract = wallpaper.effect == 0)
+        val depth = !wallpaper.kind.live && wallpaper.depth
+        applyDepth(context, depth, extract = wallpaper.effect == 0)
+        if (depth) keepSubject(context, wallpaper, subjectBefore)
         // The picker caches the current wallpapers and only drops them when it sets one itself, so
         // its preview would show, and then set, the wallpapers from before this change.
         InjectorProvider.getInjector().getCurrentWallpaperInfoFactory(context)
@@ -158,6 +161,22 @@ object GalleryApplier {
                 Settings.System.getString(resolver, DEPTH_SUBJECT) == before) {
             SystemClock.sleep(200)
         }
+    }
+
+    /** Waits for the subject cut from [wallpaper], then keeps a copy for its card. */
+    private fun keepSubject(context: Context, wallpaper: GalleryWallpaper, before: String?) {
+        val resolver = context.contentResolver
+        val deadline = SystemClock.uptimeMillis() + SUBJECT_TIMEOUT_MS
+        var path = Settings.System.getString(resolver, DEPTH_SUBJECT)
+        while (path == before && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(200)
+            path = Settings.System.getString(resolver, DEPTH_SUBJECT)
+        }
+        if (path.isNullOrEmpty() || path == before) {
+            Log.w(TAG, "No depth subject to keep for the gallery card")
+            return
+        }
+        GalleryStore.get(context).keepDepthSubject(wallpaper, path)
     }
 
     fun homeBitmap(context: Context, lockScreen: LockScreen, w: Int, h: Int): Bitmap =

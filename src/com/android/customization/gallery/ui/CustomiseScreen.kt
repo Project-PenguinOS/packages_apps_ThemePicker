@@ -183,6 +183,9 @@ fun CustomiseScreen(
             }
         }
 
+        // The subject over the clock, as on the lock screen, once this photo was applied with it.
+        rememberDepthSubject(wallpaper, sampleSize = 1)?.let { DepthSubject(it) }
+
         Row(
             Modifier.statusBarsPadding().fillMaxWidth().padding(horizontal = 20.dp,
                 vertical = 12.dp).alpha(appear.value),
