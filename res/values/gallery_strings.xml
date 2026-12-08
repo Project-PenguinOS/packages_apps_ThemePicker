@@ -37,6 +37,7 @@
     <string name="gallery_clock_gradient_end">End colour</string>
     <string name="gallery_clock_gradient_position">Gradient position</string>
     <string name="gallery_clock_gradient_spread">Gradient spread</string>
+    <string name="gallery_clock_glass_clock_only">Glass on the time only (date and weather stay clear)</string>
     <string name="gallery_clock_glass">Glass (blurred wallpaper instead of colour)</string>
     <string name="gallery_clock_pixel_dynamic">Small clock with notifications (Pixel style)</string>
     <string name="gallery_clock_adjust">Adjust</string>

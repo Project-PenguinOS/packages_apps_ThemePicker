@@ -621,6 +621,23 @@ private fun ClockSheet(
             glass = it
             Settings.Secure.putInt(context.contentResolver, CLOCK_GLASS_SETTING, if (it) 1 else 0)
         }
+        // Only the time gets the glass; the date and weather stay plain and sharp.
+        if (glass) {
+            var clockOnly by remember {
+                mutableStateOf(
+                    Settings.Secure.getInt(context.contentResolver, CLOCK_GLASS_CLOCK_ONLY_SETTING, 0)
+                        != 0
+                )
+            }
+            TuningSwitch(stringResource(R.string.gallery_clock_glass_clock_only), clockOnly) {
+                clockOnly = it
+                Settings.Secure.putInt(
+                    context.contentResolver,
+                    CLOCK_GLASS_CLOCK_ONLY_SETTING,
+                    if (it) 1 else 0,
+                )
+            }
+        }
         // Pixel style: the clock turns small when notifications show instead of staying large.
         var pixelDynamic by remember {
             mutableStateOf(
@@ -666,6 +683,7 @@ private fun ClockSheet(
 }
 
 private const val CLOCK_GLASS_SETTING = "lock_screen_clock_glass"
+private const val CLOCK_GLASS_CLOCK_ONLY_SETTING = "lock_screen_clock_glass_clock_only"
 private const val PIXEL_DYNAMIC_CLOCK_SETTING = "lock_screen_clock_pixel_dynamic"
 
 private val GRADIENT_COLOURS = listOf(0xFF00E5FF.toInt(), 0xFFFF2DAA.toInt(),
