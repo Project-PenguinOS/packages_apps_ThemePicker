@@ -36,6 +36,9 @@ object CustomClocks {
     private const val KEY_CUSTOM_COLOR = "lock_screen_custom_clock_custom_color"
     private const val KEY_SIZE = "lock_screen_custom_clock_size_scale"
     private const val KEY_MARGIN_TOP = "lock_screen_custom_clock_margin_top"
+    private const val LOCK_ICON_ON_TOP = "ls_lock_icon_top"
+    /** SystemUI's top padlock: a 4dp margin above an 18dp radius icon. */
+    private const val TOP_LOCK_ROW_DP = 40f
     private const val KEY_OPACITY = "lock_screen_custom_clock_opacity"
     private const val KEY_HIDE_AOSP_CLOCK = "ls_clock_hide"
     private const val KEY_MARGIN_START = "lock_screen_custom_clock_margin_start"
@@ -179,6 +182,9 @@ object CustomClocks {
 
     fun isColourable(style: Int) = style !in NO_COLOR
 
+    private fun lockIconOnTop(context: Context) =
+        Settings.System.getInt(context.contentResolver, LOCK_ICON_ON_TOP, 1) != 0
+
     fun frame(context: Context, tuning: Tuning = Tuning.load(context)): Frame {
         val density = context.resources.displayMetrics.density
         val screen = context.resources.displayMetrics.widthPixels
@@ -189,9 +195,18 @@ object CustomClocks {
         }
         val statusBar = dimen("status_bar_height", 28f)
         val side = dimen("below_clock_padding_start", 32f)
+        val config = context.resources.configuration
+        // In portrait, the lock icon on top takes a row of its own under the status bar.
+        val lockRow =
+            if (config.screenWidthDp < config.screenHeightDp && lockIconOnTop(context)) {
+                (TOP_LOCK_ROW_DP * density).toInt()
+            } else {
+                0
+            }
         return Frame(
-            // The lock screen lays the clock out right under the status bar, then the margin.
-            top = (statusBar + tuning.marginTop * density).toInt(),
+            // The lock screen lays the clock out under the status bar and the lock icon row,
+            // then the margin.
+            top = (statusBar + lockRow + tuning.marginTop * density).toInt(),
             side = side + (tuning.marginStart * density).toInt(),
             width = screen - side * 2,
             scale = tuning.scale.coerceIn(50, 150) / 100f,
